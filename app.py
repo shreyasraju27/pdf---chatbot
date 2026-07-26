@@ -1,5 +1,6 @@
 import os
 import tempfile
+import uuid
 import streamlit as st
 from dotenv import load_dotenv
 
@@ -14,7 +15,6 @@ load_dotenv()
 st.set_page_config(page_title="PDF Chatbot", page_icon="📄")
 st.title("📄 Chat with your PDFs")
 
-# API key: works locally via .env, and on Streamlit Cloud via st.secrets
 api_key = os.getenv("GOOGLE_API_KEY") or st.secrets.get("GOOGLE_API_KEY", "")
 
 if not api_key:
@@ -23,13 +23,13 @@ if not api_key:
 
 os.environ["GOOGLE_API_KEY"] = api_key
 
-# --- Session state setup ---
+if "session_id" not in st.session_state:
+    st.session_state.session_id = str(uuid.uuid4())
 if "vectordb" not in st.session_state:
     st.session_state.vectordb = None
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# --- Sidebar: upload PDFs ---
 with st.sidebar:
     st.header("Upload PDFs")
     uploaded_files = st.file_uploader(
@@ -60,7 +60,9 @@ with st.sidebar:
 
             embeddings = GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-001")
             st.session_state.vectordb = Chroma.from_documents(
-                all_chunks, embeddings
+                all_chunks,
+                embeddings,
+                collection_name=f"session_{st.session_state.session_id}",
             )
             st.session_state.messages = []
 
@@ -72,7 +74,6 @@ with st.sidebar:
             st.session_state.messages = []
             st.rerun()
 
-# --- Main chat area ---
 if st.session_state.vectordb is None:
     st.info("Upload one or more PDFs in the sidebar and click 'Process PDFs' to start.")
 else:
